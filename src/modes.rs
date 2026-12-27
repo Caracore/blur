@@ -1,10 +1,36 @@
 use crate::controls::default_controls;
 use crate::helpers::{EditRecord, Tab};
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    #[default]
+    Normal, // 0
+    Insert,        // 1
+    Select,        // 2
+    SelectLine,    // 3
+    SavePrompt,    // 10
+    OpenPrompt,    // 11
+    OpenError,     // 401
+    SaveError,     // 402
+    UnsavedPrompt, // 403
+}
+/*
+0	Normal
+1	Insert
+2	Select
+3	SelectLine
+10	SavePrompt
+11	OpenPrompt
+401	OpenError
+402	SaveError
+403	UnsavedPrompt
+*/
+
 pub fn insert_mode(
     tab: &mut Tab,
     event_key: crossterm::event::KeyEvent,
-    mode: &mut i32,
+    // mode: &mut i32,
+    mode: Mode,
     text: &mut Vec<String>,
     filled_now: &mut String,
 ) -> std::io::Result<bool> {
