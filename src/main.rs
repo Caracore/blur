@@ -8,14 +8,14 @@ use helpers::{Highlighter, Tab, Visual, fg_color};
 use normal_mode::normal_mode;
 use ratatui::layout::{Alignment, Constraint, Layout, Margin};
 use ratatui::style::*;
-use ratatui::symbols::border;
+// use ratatui::symbols::border;
 use ratatui::text::*;
-use ratatui::widgets::{Block, BorderType, Borders, Padding, Paragraph};
+use ratatui::widgets::{Block, Borders, Paragraph}; // BorderType,  Padding
 use ratatui::*;
 use select_modes::{select_mode_line, select_mode1};
 use unicode_width::UnicodeWidthStr;
 
-use crate::modes::Mode;
+use crate::modes::Mode::{self, SavePrompt};
 
 fn main() -> std::io::Result<()> {
     ratatui::run(app)?;
@@ -31,7 +31,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
     let mut tab_selector: usize = 0;
     let highlighter = Highlighter::new(&theme);
     let mut vis = Visual::new();
-    let mut mode = modes::Mode::Normal;
+    let mut mode = modes::Mode::default();
     let mut the_command_line = String::new();
     let mut filled_now = String::new();
     tabs.push(Tab::new());
@@ -78,14 +78,14 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
         let event = crossterm::event::read()?;
         let mut the_text = tab.input_box.clone();
         match &event {
-            crossterm::event::Event::Paste(text) => match modes::Mode {
+            crossterm::event::Event::Paste(text) => match modes::Mode::default() {
                 Mode::Insert => modes::insert_paste(&mut tab, text),
                 Mode::SavePrompt | modes::Mode::OpenPrompt => the_command_line.push_str(text),
                 _ => {}
             },
             crossterm::event::Event::Key(event_key) => {
                 match mode {
-                    0 => {
+                    Mode::Normal => {
                         ////////////////////// NORMAL MODE ////////////////////////
                         if !normal_mode(
                             &mut tabs,
@@ -103,13 +103,13 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
                                 if tab_selector >= tabs.len() {
                                     tab_selector -= 1;
                                 }
-                                mode = 0;
+                                mode = Mode::Normal;
                             } else {
                                 break;
                             }
                         }
                     }
-                    1 => {
+                    Mode::Insert => {
                         /////////////////////// INSERT MODE /////////////////////////
                         if !modes::insert_mode(
                             &mut tab,
@@ -123,29 +123,29 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
                             continue;
                         }
                     }
-                    2 => {
+                    Mode::Select => {
                         //////////////////////// SELECT MODE ////////////////////////////////////
                         if !select_mode1(&mut tab, &mut vis, *event_key, &mut mode).unwrap() {
-                            mode = 0;
+                            mode = Mode::Normal;
                             continue;
                         }
                     }
-                    3 => {
+                    Mode::SelectLine => {
                         //////////////////////// SELECT-LINE MODE ////////////////////////////////////
                         if !select_mode_line(&mut tab, &mut vis, *event_key, &mut mode).unwrap() {
-                            mode = 0;
+                            mode = Mode::Normal;
                             continue;
                         }
                     }
                     ////////////////////// SAVE/OPEN MODES ////////////////////////////////
-                    10 => {
+                    Mode::SavePrompt => {
                         if !modes::save_mode(&mut tab, *event_key, &mut the_command_line, &mut mode)
                             .unwrap()
                         {
-                            mode = 402;
+                            mode = Mode::SaveError;
                         }
                     }
-                    11 => {
+                    Mode::OpenPrompt => {
                         if !modes::open_mode(
                             &mut tabs,
                             &mut tab_selector,
@@ -155,18 +155,18 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
                         )
                         .unwrap()
                         {
-                            mode = 401;
+                            mode = Mode::OpenError;
                         }
                     }
                     ////////////////////// UNSAVED WORK MODE ////////////////////////////////
-                    403 => {
+                    Mode::UnsavedPrompt => {
                         if !modes::unsaved_work_mode(*event_key, &mut mode).unwrap() {
                             if tabs.len() > 1 {
                                 tabs.remove(tab_selector);
                                 if tab_selector >= tabs.len() {
                                     tab_selector -= 1;
                                 }
-                                mode = 0;
+                                mode = Mode::Normal;
                             } else {
                                 break;
                             }
@@ -175,7 +175,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
                     _ => {
                         if crossterm::event::read()?.is_key_press() {
                             the_command_line.clear();
-                            mode = 0;
+                            mode = Mode::Normal;
                         }
                     }
                 }
@@ -194,7 +194,8 @@ fn renderer(
     tab_selector: &usize,
     tab: &mut Tab,
     highlighter: &Highlighter,
-    mode: i32,
+    // mode: i32,
+    mode: Mode,
     the_command_line: &str,
 ) {
     let areas = ratatui::layout::Layout::vertical([
@@ -223,31 +224,31 @@ fn renderer(
             .split(areas[2]);
 
     match mode {
-        0 => {
+        Mode::Normal => {
             footer_text = format!(" NORMAL ");
         }
-        1 => {
+        Mode::Insert => {
             footer_text = format!(" INSERT ");
         }
-        2 => {
+        Mode::Select => {
             footer_text = format!(" SELECT ");
         }
-        3 => {
+        Mode::SelectLine => {
             footer_text = format!(" SELECT-LINE ");
         }
-        10 => {
+        Mode::SavePrompt => {
             footer_text = format!(" Save file into: {} ", the_command_line);
         }
-        11 => {
+        Mode::OpenPrompt => {
             footer_text = format!(" File to Open: {} ", the_command_line);
         }
-        401 => {
+        Mode::OpenError => {
             footer_text = format!(" Can't open file ");
         }
-        402 => {
+        Mode::SaveError => {
             footer_text = format!(" Can't save file ");
         }
-        403 => footer_text = format!("you have unsaved work, quit anyway? [y/n]"),
+        Mode::UnsavedPrompt => footer_text = format!("you have unsaved work, quit anyway? [y/n]"),
         _ => {
             footer_text =
                 "SOME ERRORS, try to relaunch the program                   BLUR 1.1".to_string();
@@ -418,8 +419,8 @@ fn renderer(
         inner.x + visual_x.saturating_sub(tab.scroll_x),
         inner.y + (tab.cursor_y as u16).saturating_sub(tab.scroll_y),
     ));
-    if mode == 10 || mode == 11 {
-        let prefix = if mode == 10 {
+    if mode == Mode::SavePrompt || mode == Mode::OpenPrompt {
+        let prefix = if mode == SavePrompt {
             " Save file into: "
         } else {
             " File to Open: "

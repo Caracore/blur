@@ -47,12 +47,10 @@ impl Mode {
         *self = Self::Normal;
     }
 }
-
 pub fn insert_mode(
     tab: &mut Tab,
     event_key: crossterm::event::KeyEvent,
-    // mode: &mut i32,
-    mode: Mode,
+    mode: &mut Mode,
     text: &mut Vec<String>,
     filled_now: &mut String,
 ) -> std::io::Result<bool> {
@@ -73,7 +71,7 @@ pub fn insert_mode(
     }
     match event_key.code {
         crossterm::event::KeyCode::Esc => {
-            mode = Mode::Normal;
+            *mode = Mode::Normal;
             return Ok(false);
         }
 
@@ -174,14 +172,14 @@ pub fn insert_mode(
 pub fn unsaved_work_mode(
     event_key: crossterm::event::KeyEvent,
     // mode: &mut i32,
-    mode: Mode,
+    mode: &mut Mode,
 ) -> std::io::Result<bool> {
     match event_key.code {
         crossterm::event::KeyCode::Char('y') => {
             return Ok(false);
         }
         _ => {
-            mode = Mode::Normal;
+            *mode = Mode::Normal;
         }
     }
     Ok(true)
@@ -222,7 +220,7 @@ pub fn open_mode(
     event_key: crossterm::event::KeyEvent,
     the_command_line: &mut String,
     // mode: &mut i32,
-    mode: Mode,
+    mode: &mut Mode,
 ) -> std::io::Result<bool> {
     match event_key.code {
         crossterm::event::KeyCode::Char(c) => {
@@ -256,11 +254,11 @@ pub fn open_mode(
             tabs.push(new_tab);
             *tab_selector = tabs.len() - 1;
             the_command_line.clear();
-            mode = Mode::Normal;
+            *mode = Mode::Normal;
         }
         crossterm::event::KeyCode::Esc => {
             the_command_line.clear();
-            mode = Mode::Normal;
+            *mode = Mode::Normal;
         }
         _ => {}
     }
@@ -288,10 +286,10 @@ pub fn save_mode(
                     return Ok(false);
                 }
             }
-            mode = Mode::Normal;
+            *mode = Mode::Normal;
         }
         crossterm::event::KeyCode::Esc => {
-            mode = &mut Mode::Normal;
+            *mode = Mode::Normal;
             the_command_line.clear();
         }
         _ => {}
