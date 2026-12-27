@@ -15,6 +15,8 @@ use ratatui::*;
 use select_modes::{select_mode_line, select_mode1};
 use unicode_width::UnicodeWidthStr;
 
+use crate::modes::Mode;
+
 fn main() -> std::io::Result<()> {
     ratatui::run(app)?;
     Ok(())
@@ -29,7 +31,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
     let mut tab_selector: usize = 0;
     let highlighter = Highlighter::new(&theme);
     let mut vis = Visual::new();
-    let mut mode = 0;
+    let mut mode = modes::Mode::Normal;
     let mut the_command_line = String::new();
     let mut filled_now = String::new();
     tabs.push(Tab::new());
@@ -76,9 +78,9 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
         let event = crossterm::event::read()?;
         let mut the_text = tab.input_box.clone();
         match &event {
-            crossterm::event::Event::Paste(text) => match mode {
-                1 => modes::insert_paste(&mut tab, text),
-                10 | 11 => the_command_line.push_str(text),
+            crossterm::event::Event::Paste(text) => match modes::Mode {
+                Mode::Insert => modes::insert_paste(&mut tab, text),
+                Mode::SavePrompt | modes::Mode::OpenPrompt => the_command_line.push_str(text),
                 _ => {}
             },
             crossterm::event::Event::Key(event_key) => {

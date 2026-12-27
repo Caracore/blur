@@ -4,27 +4,49 @@ use crate::helpers::{EditRecord, Tab};
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     #[default]
-    Normal, // 0
-    Insert,        // 1
-    Select,        // 2
-    SelectLine,    // 3
-    SavePrompt,    // 10
-    OpenPrompt,    // 11
-    OpenError,     // 401
-    SaveError,     // 402
-    UnsavedPrompt, // 403
+    Normal,
+    Insert,
+    Select,
+    SelectLine,
+    SavePrompt,
+    OpenPrompt,
+    OpenError,
+    SaveError,
+    UnsavedPrompt,
 }
-/*
-0	Normal
-1	Insert
-2	Select
-3	SelectLine
-10	SavePrompt
-11	OpenPrompt
-401	OpenError
-402	SaveError
-403	UnsavedPrompt
-*/
+
+impl Mode {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Normal => "Normal",
+            Self::Insert => "Insert",
+            Self::Select => "Select",
+            Self::SelectLine => "Select Line",
+            Self::SavePrompt => "Save Prompt",
+            Self::OpenPrompt => "Open Prompt",
+            Self::OpenError => "Open Error",
+            Self::SaveError => "Save Error",
+            Self::UnsavedPrompt => "Unsaved Prompt",
+        }
+    }
+
+    pub fn is_normal(&self) -> bool {
+        *self == Self::Normal
+    }
+
+    pub fn is_insert(&self) -> bool {
+        *self == Self::Insert
+    }
+    pub fn is_selection(&self) -> bool {
+        matches!(self, Self::Select | Self::SelectLine)
+    }
+    pub fn is_file_prompt(&self) -> bool {
+        matches!(self, Self::SavePrompt | Self::OpenPrompt)
+    }
+    pub fn reset(&mut self) {
+        *self = Self::Normal;
+    }
+}
 
 pub fn insert_mode(
     tab: &mut Tab,
@@ -51,7 +73,7 @@ pub fn insert_mode(
     }
     match event_key.code {
         crossterm::event::KeyCode::Esc => {
-            *mode = 0;
+            mode = Mode::Normal;
             return Ok(false);
         }
 
@@ -151,14 +173,15 @@ pub fn insert_mode(
 
 pub fn unsaved_work_mode(
     event_key: crossterm::event::KeyEvent,
-    mode: &mut i32,
+    // mode: &mut i32,
+    mode: Mode,
 ) -> std::io::Result<bool> {
     match event_key.code {
         crossterm::event::KeyCode::Char('y') => {
             return Ok(false);
         }
         _ => {
-            *mode = 0;
+            mode = Mode::Normal;
         }
     }
     Ok(true)
@@ -198,7 +221,8 @@ pub fn open_mode(
     tab_selector: &mut usize,
     event_key: crossterm::event::KeyEvent,
     the_command_line: &mut String,
-    mode: &mut i32,
+    // mode: &mut i32,
+    mode: Mode,
 ) -> std::io::Result<bool> {
     match event_key.code {
         crossterm::event::KeyCode::Char(c) => {
@@ -232,11 +256,11 @@ pub fn open_mode(
             tabs.push(new_tab);
             *tab_selector = tabs.len() - 1;
             the_command_line.clear();
-            *mode = 0;
+            mode = Mode::Normal;
         }
         crossterm::event::KeyCode::Esc => {
             the_command_line.clear();
-            *mode = 0;
+            mode = Mode::Normal;
         }
         _ => {}
     }
@@ -246,7 +270,8 @@ pub fn save_mode(
     tab: &mut Tab,
     event_key: crossterm::event::KeyEvent,
     the_command_line: &mut String,
-    mode: &mut i32,
+    // mode: &mut i32,
+    mode: &mut Mode,
 ) -> std::io::Result<bool> {
     match event_key.code {
         crossterm::event::KeyCode::Char(c) => {
@@ -263,10 +288,10 @@ pub fn save_mode(
                     return Ok(false);
                 }
             }
-            *mode = 0;
+            mode = Mode::Normal;
         }
         crossterm::event::KeyCode::Esc => {
-            *mode = 0;
+            mode = &mut Mode::Normal;
             the_command_line.clear();
         }
         _ => {}
@@ -274,4 +299,84 @@ pub fn save_mode(
     Ok(true)
 }
 
+#[test]
+fn mode_test() {
+    let mut mode = Mode::default();
+
+    assert!(mode.is_normal());
+
+    mode = Mode::Insert;
+    assert!(mode.is_insert());
+
+    mode = Mode::SelectLine;
+    assert!(mode.is_selection());
+
+    mode = Mode::SavePrompt;
+    assert!(mode.is_file_prompt());
+
+    mode.reset();
+    assert_eq!(mode, Mode::Normal);
+}
 //////////////////////////////////////////// DEAD CODE BURIED HERE ////////////////////////////////////////////
+// #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+// pub enum Mode {
+//     #[default]
+//     Normal, // 0
+//     Insert,        // 1
+//     Select,        // 2
+//     SelectLine,    // 3
+//     SavePrompt,    // 10
+//     OpenPrompt,    // 11
+//     OpenError,     // 401
+//     SaveError,     // 402
+//     UnsavedPrompt, // 403
+// }
+// /*
+// 0	Normal
+// 1	Insert
+// 2	Select
+// 3	SelectLine
+// 10	SavePrompt
+// 11	OpenPrompt
+// 401	OpenError
+// 402	SaveError
+// 403	UnsavedPrompt
+// */
+// impl Mode {
+//     fn label(&self) -> &str {}
+// }
+
+/*
+ self.label() == "Normal"
+// pub fn is_insert(&self) -> bool {
+    //     if self.label() == "Insert" {
+    //         true
+    //     } else {
+    //         false
+    //     }
+    // }
+    //
+    // pub fn is_selection(&self) -> bool {
+    //     if self.label() == "Select" {
+    //         true
+    //     } else if self.label() == "SelectLine" {
+    //         true
+    //     } else {
+    //         false
+    //     }
+    // }
+    //
+    // pub fn is_file_prompt(&self) -> bool {
+    //     if self.label() == "SavePrompt" {
+    //         true
+    //     } else if self.label() == "OpenPrompt" {
+    //         true
+    //     } else {
+    //         false
+    //     }
+    // }
+    //
+    // pub fn reset(&mut self) {
+    //     self::Mode::Normal;
+    // }
+*/

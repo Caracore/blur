@@ -1,5 +1,6 @@
 use crate::controls::controls;
 use crate::helpers::{EditRecord, Tab, Visual, apply_forward, apply_inverse};
+use crate::modes::Mode;
 
 pub fn normal_mode(
     tabs: &mut Vec<Tab>,
@@ -7,7 +8,8 @@ pub fn normal_mode(
     // tab: &mut Tab,
     vis: &mut Visual,
     event_key: crossterm::event::KeyEvent,
-    mode: &mut i32,
+    // mode: &mut i32,
+    mode: &mut Mode,
     the_command_line: &mut String,
     text: &mut Vec<String>,
 ) -> std::io::Result<bool> {
@@ -22,7 +24,7 @@ pub fn normal_mode(
         }
         crossterm::event::KeyCode::Char('q') => {
             if !tab.saved {
-                *mode = 403;
+                mode = &mut Mode::UnsavedPrompt;
             } else {
                 return Ok(false);
             }
@@ -53,10 +55,10 @@ pub fn normal_mode(
             if (tab.cursor_x as usize) < text[tab.cursor_y as usize].len() {
                 tab.cursor_x += 1;
             }
-            *mode = 1;
+            mode = &mut Mode::Insert;
         }
         crossterm::event::KeyCode::Char('i') => {
-            *mode = 1;
+            mode = &mut Mode::Insert;
         }
         crossterm::event::KeyCode::Char('K') => {
             if tab.cursor_y as usize > 0 {
@@ -138,7 +140,7 @@ pub fn normal_mode(
             tab.redo_stack.clear();
             tab.cursor_y += 1;
             tab.cursor_x = 0;
-            *mode = 1;
+            mode = &mut Mode::Insert;
         }
         crossterm::event::KeyCode::Char('w') => {
             if tab.file_name.len() > 0 {
@@ -147,20 +149,21 @@ pub fn normal_mode(
                         tab.saved = true;
                     }
                     Err(_) => {
-                        *mode = 402;
+                        mode = &mut Mode::SaveError;
                     }
                 }
-                *mode = 0;
+                mode = &mut Mode::Normal;
                 the_command_line.clear();
                 return Ok(true);
             }
-            *mode = 10;
+            mode = &mut Mode::SavePrompt;
         }
         crossterm::event::KeyCode::Char('W') => {
-            *mode = 10;
+            // *mode = 10;
+            mode = &mut Mode::SavePrompt;
         }
         crossterm::event::KeyCode::Char('O') => {
-            *mode = 11;
+            mode = &mut Mode::OpenPrompt;
         }
         crossterm::event::KeyCode::Delete => {
             let x = tab.cursor_x as usize;
@@ -255,13 +258,13 @@ pub fn normal_mode(
             }
         }
         crossterm::event::KeyCode::Char('v') => {
-            *mode = 2;
+            mode = &mut Mode::Select;
             vis.v_x = tab.cursor_x as usize;
             vis.v_y = tab.cursor_y as usize;
             vis.on = true;
         }
         crossterm::event::KeyCode::Char('V') => {
-            *mode = 3;
+            mode = &mut Mode::SelectLine;
             vis.v_x = tab.cursor_x as usize;
             vis.v_y = tab.cursor_y as usize;
             vis.on = true;
